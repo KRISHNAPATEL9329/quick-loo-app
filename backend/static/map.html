@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick-Loo — Live Navigation & Token</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; display: flex; height: 100vh; }
+    #sidebar { width: 390px; padding: 14px; overflow-y: auto; background: #f8fafc; border-right: 1px solid #cbd5e1; }
+    #map { flex: 1; height: 100%; }
+    label { display: block; font-size: 12px; font-weight: bold; margin-top: 8px; }
+    input, select, button { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+    button { background: #0f766e; color: #fff; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    button:hover { opacity: 0.92; }
+    .row-btns { display: flex; gap: 6px; }
+    .box { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; margin-top: 10px; font-size: 13px; }
+    .live-banner { background: #ecfeff; border-color: #06b6d4; }
+    .turn-callout {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 14px; font-weight: bold; color: #0f172a;
+      margin: 6px 0; padding: 8px; background: #cffafe; border-radius: 6px;
+    }
+    .turn-symbol { font-size: 22px; line-height: 1; min-width: 28px; text-align: center; }
+    .steps { padding-left: 18px; margin: 6px 0 0; }
+    .steps li { margin-bottom: 5px; }
+    .active-step { background: #fef08a; font-weight: bold; border-radius: 3px; padding: 2px 4px; }
+    .nav-arrow-wrap {
+      width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+      background: #2563eb; color: #fff; border: 3px solid #ffffff; border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35); font-size: 18px; font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <h3>Quick-Loo Live Navigation</h3>
+
+    <label>Map Type</label>
+    <select id="mapType" onchange="changeMapType()">
+      <option value="street">Street Map</option>
+      <option value="satellite">Satellite View</option>
+      <option value="terrain">Terrain Map</option>
+    </select>
+
+    <label>User Name</label>
+    <input id="userName" value="Krishna" />
+
+    <label>Your Lat / Lon</label>
+    <div style="display:flex; gap:6px;">
+      <input id="fromLat" value="23.2599" />
+      <input id="fromLon" value="77.4126" />
+    </div>
+
+    <label>Restroom ID</label>
+    <input id="restroomId" value="6b12e9fb8f714e7c6ed48d3f" />
+
+    <label>Travel Mode</label>
+    <select id="mode">
+      <option value="walking">Walking</option>
+      <option value="driving">Driving</option>
+    </select>
+
+    <button onclick="requestToken()">1. Request Token</button>
+    <button style="background:#1d4ed8;" onclick="approveToken()">2. Approve Token (Manager)</button>
+    <button style="background:#334155;" onclick="loadRoute(true)">3. Show Route & Steps</button>
+
+    <div class="row-btns">
+      <button style="background:#0369a1;" onclick="startLiveGps()">Live GPS</button>
+      <button style="background:#7c3aed;" onclick="toggleSimulateWalk()">Simulate Walk</button>
+      <button style="background:#b91c1c;" onclick="stopLiveTracking()">Stop</button>
+    </div>
+
+    <div id="liveBox" class="box live-banner">
+      <b>Live Guidance:</b> Standby (<b>Live GPS</b> ya <b>Simulate Walk</b> dabaein)
+    </div>
+
+    <div id="tokenBox" class="box">Token status: Not requested yet</div>
+    <div id="routeBox" class="box">Route info: Not loaded yet</div>
+  </div>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const API_BASE = "";
+    let currentTokenId = null;
+    let currentTokenData = null;
+
+    let remainingRouteLine = null;
+    let destMarker = null;
+    let userArrowMarker = null;
+
+    let latestRouteData = null;
+    let initialTotalKm = null;
+    let lastFetchedLat = null;
+    let lastFetchedLon = null;
+    let prevPos = null;
+    let currentHeadingDeg = 0;
+
+    let gpsWatchId = null;
+    let simTimer = null;
+    let simIndex = 0;
+
+    const map = L.map("map").setView([23.2599, 77.4126], 14);
+
+    const layers = {
+      street: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, attribution: "© OpenStreetMap"
+      }),
+      satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19, attribution: "© Esri"
+      }),
+      terrain: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+        maxZoom: 17, attribution: "© OpenTopoMap"
+      })
+    };
+
+    let activeLayer = layers.street.addTo(map);
+
+    function changeMapType() {
+      const selected = document.getElementById("mapType").value;
+      map.removeLayer(activeLayer);
+      activeLayer = layers[selected].addTo(map);
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = x => (x * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function bearingDeg(lat1, lon1, lat2, lon2) {
+      const toRad = x => (x * Math.PI) / 180;
+      const toDeg = x => (x * 180) / Math.PI;
+      const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+      const x =
+        Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+        Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function createArrowIcon(deg) {
+      return L.divIcon({
+        className: "",
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+        html: `<div class="nav-arrow-wrap" style="transform: rotate(${deg}deg);">➤</div>`
+      });
+    }
+
+    function updateUserArrow(lat, lon, pan = true) {
+      document.getElementById("fromLat").value = Number(lat).toFixed(6);
+      document.getElementById("fromLon").value = Number(lon).toFixed(6);
+
+      if (prevPos) {
+        const dist = haversineMeters(prevPos[0], prevPos[1], lat, lon);
+        if (dist > 1.5) {
+          currentHeadingDeg = bearingDeg(prevPos[0], prevPos[1], lat, lon);
+        }
+      }
+      prevPos = [lat, lon];
+
+      if (!userArrowMarker) {
+        userArrowMarker = L.marker([lat, lon], {
+          icon: createArrowIcon(currentHeadingDeg),
+          zIndexOffset: 1000
+        }).addTo(map).bindPopup("Aapki Live Direction");
+      } else {
+        userArrowMarker.setLatLng([lat, lon]);
+        userArrowMarker.setIcon(createArrowIcon(currentHeadingDeg));
+      }
+
+      if (pan) map.panTo([lat, lon], { animate: true });
+    }
+
+    // Peeche ka covered hissa kaat kar sirf bacha hua rasta dikhata hai
+    function renderTrimmedRemainingPath(currLat, currLon, path) {
+      if (remainingRouteLine) {
+        map.removeLayer(remainingRouteLine);
+        remainingRouteLine = null;
+      }
+      if (!Array.isArray(path) || path.length === 0) return;
+
+      let closestIdx = 0;
+      let minDist = Infinity;
+      for (let i = 0; i < path.length; i++) {
+        const d = haversineMeters(currLat, currLon, path[i][0], path[i][1]);
+        if (d < minDist) {
+          minDist = d;
+          closestIdx = i;
+        }
+      }
+
+      const trimmed = [[currLat, currLon], ...path.slice(closestIdx)];
+      if (trimmed.length > 1) {
+        remainingRouteLine = L.polyline(trimmed, { color: "#0f766e", weight: 5 }).addTo(map);
+      }
+    }
+
+    function getTurnSymbol(instruction = "") {
+      const text = instruction.toLowerCase();
+      if (text.includes("sharp left")) return "↰";
+      if (text.includes("left")) return "⬅️";
+      if (text.includes("sharp right")) return "↱";
+      if (text.includes("right")) return "➡️";
+      if (text.includes("arrive")) return "🏁";
+      return "⬆️";
+    }
+
+    function renderTokenBox() {
+      if (!currentTokenData) return;
+      const d = currentTokenData;
+      document.getElementById("tokenBox").innerHTML =
+        `<b>Code:</b> ${d.token_code ?? "-"}<br>` +
+        `<b>Status:</b> ${d.status ?? "-"}<br>` +
+        `<b>Remaining (sec):</b> ${d.remaining_seconds ?? "-"}<br>` +
+        `<b>Token ID:</b> ${currentTokenId ?? "-"}`;
+    }
+
+    async function requestToken() {
+      const payload = {
+        restroom_id: document.getElementById("restroomId").value.trim(),
+        user_name: document.getElementById("userName").value.trim() || "Guest",
+        user_lat: parseFloat(document.getElementById("fromLat").value),
+        user_lon: parseFloat(document.getElementById("fromLon").value)
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/tokens/request`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const raw = await res.json();
+        if (!res.ok) {
+          document.getElementById("tokenBox").innerText = "Error (" + res.status + "): " + JSON.stringify(raw);
+          return;
+        }
+
+        const d = raw.data || raw;
+        currentTokenData = d;
+        currentTokenId = d.token_id || d.id;
+        renderTokenBox();
+
+        if (d.restroom_location && Array.isArray(d.restroom_location.coordinates)) {
+          const [lon, lat] = d.restroom_location.coordinates;
+          if (destMarker) map.removeLayer(destMarker);
+          destMarker = L.marker([lat, lon])
+            .addTo(map)
+            .bindPopup(`<b>${d.restroom_name || "Restroom"}</b><br>${d.restroom_address || ""}`)
+            .openPopup();
+        }
+      } catch (err) {
+        document.getElementById("tokenBox").innerText = "Fetch Error: " + err.message;
+      }
+    }
+
+    async function approveToken() {
+      if (!currentTokenId) {
+        alert("Pehle Request Token par click karein.");
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/tokens/${currentTokenId}/decision`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decision: "APPROVED", manager_note: "Approved from UI" })
+        });
+        const raw = await res.json();
+        if (!res.ok) {
+          document.getElementById("tokenBox").innerHTML += `<br><b>Approve Error:</b> ${JSON.stringify(raw)}`;
+          return;
+        }
+        const d = raw.data || raw;
+        currentTokenData = { ...(currentTokenData || {}), ...d, status: d.status || "APPROVED" };
+        renderTokenBox();
+        initialTotalKm = null;
+        await loadRoute(true);
+      } catch (err) {
+        document.getElementById("tokenBox").innerText = "Approve Error: " + err.message;
+      }
+    }
+
+    async function loadRoute(isInitial = false) {
+      const fromLat = parseFloat(document.getElementById("fromLat").value);
+      const fromLon = parseFloat(document.getElementById("fromLon").value);
+      const restroomId = document.getElementById("restroomId").value.trim();
+      const mode = document.getElementById("mode").value;
+
+      const url = `${API_BASE}/route/?from_lat=${fromLat}&from_lon=${fromLon}&restroom_id=${encodeURIComponent(restroomId)}&mode=${mode}`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) {
+          document.getElementById("routeBox").innerText = "Error: " + JSON.stringify(data);
+          return;
+        }
+
+        latestRouteData = data;
+        lastFetchedLat = fromLat;
+        lastFetchedLon = fromLon;
+
+        if (isInitial || initialTotalKm === null) {
+          initialTotalKm = Number(data.distance_km || 0);
+        }
+
+        updateUserArrow(fromLat, fromLon, false);
+        renderTrimmedRemainingPath(fromLat, fromLon, data.path_lat_lon);
+
+        if (isInitial && remainingRouteLine) {
+          map.fitBounds(remainingRouteLine.getBounds(), { padding: [30, 30] });
+        }
+
+        renderRouteAndGuidance(fromLat, fromLon);
+      } catch (err) {
+        document.getElementById("routeBox").innerText = "Route Error: " + err.message;
+      }
+    }
+
+    function renderRouteAndGuidance(currLat, currLon) {
+      const data = latestRouteData;
+      if (!data) return;
+
+      const remainingKm = Number(data.distance_km || 0);
+      const baseTotalKm = Math.max(initialTotalKm ?? remainingKm, remainingKm);
+      const coveredKm = Math.max(0, baseTotalKm - remainingKm);
+      const steps = data.steps || [];
+
+      let activeStepIdx = 0;
+      if (baseTotalKm > 0 && steps.length > 0) {
+        const ratio = Math.min(1, coveredKm / baseTotalKm);
+        activeStepIdx = Math.min(steps.length - 1, Math.floor(ratio * steps.length));
+      }
+
+      const nextStep = steps[activeStepIdx] || steps[0];
+      const symbol = remainingKm < 0.03 ? "🏁" : getTurnSymbol(nextStep?.instruction || "");
+      const turnTitle = remainingKm < 0.03
+        ? "Aap restroom ke bilkul paas pahunch gaye hain!"
+        : (nextStep ? `${nextStep.instruction} (${nextStep.distance_meters} m)` : "Aage badhte rahein");
+
+      document.getElementById("liveBox").innerHTML =
+        `<b>Live Guidance:</b>` +
+        `<div class="turn-callout"><span class="turn-symbol">${symbol}</span><span>${turnTitle}</span></div>` +
+        `<b>Cover kiya:</b> ${coveredKm.toFixed(2)} km | <b>Bacha:</b> ${remainingKm.toFixed(2)} km (~${data.estimated_minutes} min)`;
+
+      const stepsHtml = steps
+        .map((s, idx) => `<li class="${idx === activeStepIdx ? "active-step" : ""}">${getTurnSymbol(s.instruction)} ${s.instruction} (${s.distance_meters} m)</li>`)
+        .join("");
+
+      document.getElementById("routeBox").innerHTML =
+        `<b>Destination:</b> ${data.destination}<br>` +
+        `<b>Bacha Distance:</b> ${data.distance_km} km | <b>Time:</b> ~${data.estimated_minutes} min` +
+        `<ol class="steps">${stepsHtml}</ol>`;
+    }
+
+    async function onLiveLocationUpdate(lat, lon) {
+      updateUserArrow(lat, lon, true);
+
+      if (latestRouteData && Array.isArray(latestRouteData.path_lat_lon)) {
+        renderTrimmedRemainingPath(lat, lon, latestRouteData.path_lat_lon);
+      }
+
+      const movedMeters = (lastFetchedLat !== null && lastFetchedLon !== null)
+        ? haversineMeters(lastFetchedLat, lastFetchedLon, lat, lon)
+        : 9999;
+
+      if (!latestRouteData || movedMeters >= 20) {
+        await loadRoute(false);
+      } else {
+        renderRouteAndGuidance(lat, lon);
+      }
+    }
+
+    function startLiveGps() {
+      stopLiveTracking();
+      if (!navigator.geolocation) {
+        alert("Is browser mein GPS support nahi hai.");
+        return;
+      }
+      initialTotalKm = null;
+      prevPos = null;
+      document.getElementById("liveBox").innerHTML = "<b>Live Guidance:</b> Live GPS on hai — chalte waqt direction aur bacha rasta update hoga...";
+      gpsWatchId = navigator.geolocation.watchPosition(
+        pos => onLiveLocationUpdate(pos.coords.latitude, pos.coords.longitude),
+        err => {
+          document.getElementById("liveBox").innerHTML = `<b>GPS Error:</b> ${err.message} (Testing ke liye <b>Simulate Walk</b> dabaein)`;
+        },
+        { enableHighAccuracy: true, maximumAge: 1500, timeout: 10000 }
+      );
+    }
+
+    async function toggleSimulateWalk() {
+      if (!latestRouteData || !Array.isArray(latestRouteData.path_lat_lon) || latestRouteData.path_lat_lon.length < 2) {
+        await loadRoute(true);
+      }
+      const path = latestRouteData && latestRouteData.path_lat_lon;
+      if (!path || path.length < 2) {
+        alert("Pehle route load karein.");
+        return;
+      }
+
+      stopLiveTracking();
+      initialTotalKm = Number(latestRouteData.distance_km || 0);
+      prevPos = null;
+      simIndex = 0;
+      document.getElementById("liveBox").innerHTML = "<b>Live Guidance:</b> Simulate Walk chal raha hai...";
+
+      simTimer = setInterval(async () => {
+        if (simIndex >= path.length) {
+          if (remainingRouteLine) map.removeLayer(remainingRouteLine);
+          stopLiveTracking();
+          document.getElementById("liveBox").innerHTML =
+            `<b>Live Guidance:</b><div class="turn-callout"><span class="turn-symbol">🏁</span><span>Safar poora! Aap restroom ke paas pahunch gaye.</span></div>`;
+          return;
+        }
+        const [lat, lon] = path[simIndex];
+        simIndex += Math.max(1, Math.floor(path.length / 25));
+        await onLiveLocationUpdate(lat, lon);
+      }, 1500);
+    }
+
+    function stopLiveTracking() {
+      if (gpsWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
+      if (simTimer !== null) {
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+    }
+  </script>
+</body>
+</html>

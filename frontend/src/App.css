@@ -1,0 +1,413 @@
+:root,
+[data-theme='light'] {
+  --ql-canvas: #f8fafc;
+  --ql-surface: #ffffff;
+  --ql-surface-subtle: #f1f5f9;
+  --ql-mint-tint: #ecfdf5;
+  --ql-mint-border: #a7f3d0;
+  --ql-teal: #0f766e;
+  --ql-teal-hover: #115e59;
+  --ql-teal-ink: #0f766e;
+  --ql-amber-bg: #fffbeb;
+  --ql-amber-border: #fde68a;
+  --ql-amber-ink: #b45309;
+  --ql-danger-bg: #fef2f2;
+  --ql-danger-border: #fecaca;
+  --ql-danger-ink: #dc2626;
+  --ql-ink: #0f172a;
+  --ql-ink-muted: #475569;
+  --ql-ink-subtle: #64748b;
+  --ql-border: #e2e8f0;
+  --ql-border-strong: #cbd5e1;
+  --ql-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ql-shadow-md: 0 8px 20px rgba(15, 23, 42, 0.07);
+}
+
+[data-theme='dark'] {
+  --ql-canvas: #0f172a;
+  --ql-surface: #1e293b;
+  --ql-surface-subtle: #263449;
+  --ql-mint-tint: #102a29;
+  --ql-mint-border: #115e59;
+  --ql-teal: #0f766e;
+  --ql-teal-hover: #14b8a6;
+  --ql-teal-ink: #2dd4bf;
+  --ql-amber-bg: #292014;
+  --ql-amber-border: #78350f;
+  --ql-amber-ink: #fbbf24;
+  --ql-danger-bg: #2c161b;
+  --ql-danger-border: #7f1d1d;
+  --ql-danger-ink: #fca5a5;
+  --ql-ink: #f1f5f9;
+  --ql-ink-muted: #cbd5e1;
+  --ql-ink-subtle: #94a3b8;
+  --ql-border: #334155;
+  --ql-border-strong: #475569;
+  --ql-shadow-sm: 0 2px 6px rgba(2, 6, 23, 0.35);
+  --ql-shadow-md: 0 10px 24px rgba(2, 6, 23, 0.45);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--ql-canvas);
+  color: var(--ql-ink);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+h1,
+h2,
+h3,
+h4,
+.ql-heading {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--ql-ink);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+input,
+select,
+textarea {
+  background-color: var(--ql-surface);
+  color: var(--ql-ink);
+}
+
+button {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+    box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #0f766e !important;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+  outline: none;
+}
+
+/* Crisp Utility Cards & Controls */
+.ql-card {
+  background: var(--ql-surface);
+  border: 1px solid var(--ql-border);
+  border-radius: 16px;
+  box-shadow: var(--ql-shadow-sm);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.2s ease;
+}
+
+.ql-card:hover {
+  box-shadow: var(--ql-shadow-md);
+  border-color: var(--ql-border-strong);
+}
+
+.ql-header {
+  background: var(--ql-surface);
+  border-bottom: 1px solid var(--ql-border);
+}
+
+.ql-modal {
+  background: var(--ql-surface);
+  color: var(--ql-ink);
+  border: 1px solid var(--ql-border);
+}
+
+.ql-surface-subtle {
+  background: var(--ql-surface-subtle);
+  border: 1px solid var(--ql-border);
+}
+
+.ql-btn-primary {
+  background: #0f766e;
+  color: #ffffff;
+  border: 1px solid #0f766e;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.ql-btn-primary:hover:not(:disabled) {
+  background: #115e59;
+  border-color: #115e59;
+}
+
+.ql-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ql-btn-amber {
+  background: var(--ql-surface);
+  color: var(--ql-amber-ink);
+  border: 1px solid var(--ql-amber-border);
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.ql-btn-amber:hover:not(:disabled) {
+  background: var(--ql-amber-bg);
+}
+
+.ql-btn-secondary {
+  background: var(--ql-surface);
+  color: var(--ql-ink);
+  border: 1px solid var(--ql-border-strong);
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.ql-btn-secondary:hover:not(:disabled) {
+  background: var(--ql-surface-subtle);
+}
+
+/* Night-travel low-glare map tiles & controls */
+[data-theme='dark'] .leaflet-container {
+  background: #0f172a;
+}
+
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: brightness(0.76) invert(1) contrast(1.04) hue-rotate(195deg) saturate(0.42);
+}
+
+[data-theme='dark'] .leaflet-control-zoom a,
+[data-theme='dark'] .leaflet-control-attribution {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+  border-color: #334155 !important;
+}
+
+[data-theme='dark'] .leaflet-popup-content-wrapper,
+[data-theme='dark'] .leaflet-popup-tip {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+/* Walkthrough Keyframes */
+@keyframes qlPulseRing {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  75% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+@keyframes qlFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes qlSlideFade {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qlDashFlow {
+  0% {
+    stroke-dashoffset: 260;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes qlProgressFill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes qlBadgePop {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.ql-anim-pulse-ring {
+  animation: qlPulseRing 2.4s ease-out infinite;
+  transform-origin: center;
+}
+
+.ql-anim-float {
+  animation: qlFloatSlow 3.6s ease-in-out infinite;
+}
+
+.ql-anim-slide-fade {
+  animation: qlSlideFade 0.35s ease-out both;
+}
+
+.ql-anim-dash {
+  stroke-dasharray: 260;
+  animation: qlDashFlow 2.2s ease-in-out infinite;
+}
+
+.ql-anim-pop {
+  animation: qlBadgePop 0.4s ease-out both;
+}
+
+/* Responsive grids */
+.ql-hero-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 20px;
+  align-items: center;
+}
+
+.ql-how-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.ql-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ql-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+@media (max-width: 960px) {
+  .ql-hero-grid,
+  .ql-how-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ql-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ql-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ql-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Floating Quick-Loo AI Chat Button */
+.ql-ai-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 84;
+  height: 56px;
+  min-width: 56px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid var(--ql-surface);
+  background: #0f766e;
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 118, 110, 0.34);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ql-ai-fab:hover {
+  background: #115e59;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(15, 118, 110, 0.42);
+}
+
+.ql-ai-fab-label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: max-width 0.22s ease, opacity 0.18s ease, margin 0.22s ease;
+}
+
+@media (hover: hover) and (min-width: 641px) {
+  .ql-ai-fab:hover .ql-ai-fab-label,
+  .ql-ai-fab:focus-visible .ql-ai-fab-label {
+    max-width: 155px;
+    opacity: 1;
+    margin-left: 2px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ql-ai-fab {
+    right: 14px;
+    bottom: 14px;
+    height: 54px;
+    min-width: 54px;
+    padding: 0 12px;
+  }
+}
