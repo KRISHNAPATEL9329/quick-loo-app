@@ -1,7 +1,8 @@
 import axios from 'axios';
 
-const API_BASE_URL = "http://127.0.0.1:8000/api";
-export const ROOT_URL = "http://127.0.0.1:8000";
+const RAW_BASE_URL = (process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+export const ROOT_URL = RAW_BASE_URL.replace(/\/api$/, '');
+const API_BASE_URL = `${ROOT_URL}/api`;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
