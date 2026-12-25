@@ -1,6 +1,11 @@
 import axios from 'axios';
 
-const RAW_BASE_URL = (process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const DEFAULT_API_URL =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('onrender.com')
+    ? 'https://quick-loo-app.onrender.com'
+    : 'http://127.0.0.1:8000';
+
+const RAW_BASE_URL = (process.env.REACT_APP_API_URL || DEFAULT_API_URL).replace(/\/+$/, '');
 export const ROOT_URL = RAW_BASE_URL.replace(/\/api$/, '');
 const API_BASE_URL = `${ROOT_URL}/api`;
 
