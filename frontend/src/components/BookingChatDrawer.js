@@ -76,6 +76,51 @@ export default function BookingChatDrawer({
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
 
+  // Text-to-Speech (Web Speech API)
+  const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState(null);
+  const lastSpokenIdRef = useRef(null);
+
+  const stopSpeaking = useCallback(() => {
+    if (!ttsSupported) return;
+    window.speechSynthesis.cancel();
+    setSpeakingMsgId(null);
+  }, [ttsSupported]);
+
+  const speakText = useCallback(
+    (text, msgId = 'custom') => {
+      if (!ttsSupported || !text) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(String(text));
+      utter.lang = voiceLang;
+      utter.rate = 1.0;
+      utter.onend = () => setSpeakingMsgId(null);
+      utter.onerror = () => setSpeakingMsgId(null);
+      setSpeakingMsgId(msgId);
+      window.speechSynthesis.speak(utter);
+    },
+    [ttsSupported, voiceLang]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (ttsSupported) window.speechSynthesis.cancel();
+    };
+  }, [ttsSupported]);
+
+  useEffect(() => {
+    if (!autoSpeak || !ttsSupported || !isOpen) return;
+    const list = chatScope === 'booking' ? bookingMessages : generalMessages;
+    if (!list.length) return;
+    const last = list[list.length - 1];
+    const lastId = last?.message_id || last?.id || `${list.length}-${last?.text?.slice(0, 12)}`;
+    if (last && last.sender_role !== 'user' && last.text && lastSpokenIdRef.current !== lastId) {
+      lastSpokenIdRef.current = lastId;
+      speakText(last.text, lastId);
+    }
+  }, [autoSpeak, ttsSupported, isOpen, chatScope, bookingMessages, generalMessages, speakText]);
+
   const threadEndRef = useRef(null);
   const aiTimerRef = useRef(null);
 
@@ -583,13 +628,39 @@ export default function BookingChatDrawer({
                 {!isUser && (
                   <div
                     style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
                       fontSize: '11px',
                       fontWeight: 700,
                       marginBottom: '2px',
                       color: isAi ? 'var(--ql-amber-ink)' : 'var(--ql-teal-ink)',
                     }}
                   >
-                    {isAi ? '🤖 Quick-Loo AI' : `👤 ${m.sender_name || 'Hotel Manager'}`}
+                    <span>{isAi ? '🤖 Quick-Loo AI' : `👤 ${m.sender_name || 'Hotel Manager'}`}</span>
+                    {ttsSupported && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const mid = m.message_id || m.id || m.created_at || m.text;
+                          if (speakingMsgId === mid) stopSpeaking();
+                          else speakText(m.text, mid);
+                        }}
+                        title={speakingMsgId === (m.message_id || m.id || m.created_at || m.text) ? 'Stop speaking' : 'Listen to reply'}
+                        aria-label={speakingMsgId === (m.message_id || m.id || m.created_at || m.text) ? 'Stop speaking' : 'Listen to reply'}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: '0 4px',
+                          cursor: 'pointer',
+                          fontSize: '13px',
+                          color: speakingMsgId === (m.message_id || m.id || m.created_at || m.text) ? '#dc2626' : '#0f766e',
+                        }}
+                      >
+                        {speakingMsgId === (m.message_id || m.id || m.created_at || m.text) ? '⏹ Stop' : '🔊'}
+                      </button>
+                    )}
                   </div>
                 )}
                 <div
@@ -695,22 +766,65 @@ export default function BookingChatDrawer({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setVoiceLang((prev) => (prev === 'en-IN' ? 'hi-IN' : 'en-IN'))}
-          title="Switch voice recognition language"
-          style={{
-            background: 'var(--ql-surface)',
-            border: '1px solid var(--ql-border-strong)',
-            color: 'var(--ql-ink-muted)',
-            borderRadius: '6px',
-            padding: '3px 7px',
-            fontSize: '11px',
-            fontWeight: 700,
-          }}
-        >
-          Mic: {voiceLang === 'hi-IN' ? 'HI' : 'EN'}
-        </button>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          {ttsSupported && (
+            <button
+              type="button"
+              onClick={() => {
+                if (autoSpeak) stopSpeaking();
+                setAutoSpeak((prev) => !prev);
+              }}
+              title="Auto-speak incoming replies"
+              style={{
+                background: autoSpeak ? '#0f766e' : 'var(--ql-surface)',
+                border: '1px solid var(--ql-border-strong)',
+                color: autoSpeak ? '#ffffff' : 'var(--ql-ink-muted)',
+                borderRadius: '6px',
+                padding: '3px 7px',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {autoSpeak ? '🔊 Auto: ON' : '🔇 Auto: OFF'}
+            </button>
+          )}
+          {ttsSupported && speakingMsgId && (
+            <button
+              type="button"
+              onClick={stopSpeaking}
+              title="Stop voice playback"
+              style={{
+                background: 'var(--ql-danger-bg)',
+                border: '1px solid var(--ql-danger-border)',
+                color: 'var(--ql-danger-ink)',
+                borderRadius: '6px',
+                padding: '3px 7px',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              ⏹ Stop
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setVoiceLang((prev) => (prev === 'en-IN' ? 'hi-IN' : 'en-IN'))}
+            title="Switch voice recognition language"
+            style={{
+              background: 'var(--ql-surface)',
+              border: '1px solid var(--ql-border-strong)',
+              color: 'var(--ql-ink-muted)',
+              borderRadius: '6px',
+              padding: '3px 7px',
+              fontSize: '11px',
+              fontWeight: 700,
+            }}
+          >
+            Mic: {voiceLang === 'hi-IN' ? 'HI' : 'EN'}
+          </button>
+        </div>
       </div>
 
       {(handoverNote || chatError) && (

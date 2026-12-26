@@ -11,13 +11,6 @@ import {
 } from '../services/api';
 import { DEFAULT_FALLBACK_COORDS, getUserLiveLocation } from '../utils/locationHelper';
 
-const SEEDED_MANAGERS = [
-  { label: 'Hotel 1 (MP Nagar)', email: 'manager1@quickloo.local' },
-  { label: 'Hotel 2 (Ashoka Garden)', email: 'manager2@quickloo.local' },
-  { label: 'Hotel 3 (Rani Kamlapati)', email: 'manager3@quickloo.local' },
-  { label: 'Hotel 4 (New Market)', email: 'manager4@quickloo.local' },
-];
-
 const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const formatCountdown = (seconds) => {
@@ -34,19 +27,9 @@ export default function Login({ onLoginSuccess, onBackHome }) {
 
   // Shared registration fields
   const [name, setName] = useState('');
-  const [dob, setDob] = useState('');
-  const [age, setAge] = useState('');
-  const [gender, setGender] = useState('Male');
-  const [preferredLanguage, setPreferredLanguage] = useState('English');
   const [emailInput, setEmailInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
-
-  // User-only registration fields
-  const [disabilityNeeds, setDisabilityNeeds] = useState('None');
-  const [notificationPermission, setNotificationPermission] = useState(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
-    return window.Notification.permission || 'default';
-  });
+  const [age, setAge] = useState('');
 
   // Manager-only registration fields
   const [restroomName, setRestroomName] = useState('');
@@ -84,6 +67,9 @@ export default function Login({ onLoginSuccess, onBackHome }) {
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const isManager = loginRole === 'manager';
+  const accentColor = '#0f766e';
 
   const completeLogin = useCallback(
     (res, fallbackIdentifier = '', fallbackName = '') => {
@@ -232,19 +218,6 @@ export default function Login({ onLoginSuccess, onBackHome }) {
     setOtpCode('');
     setError('');
     setInfoMsg('');
-  };
-
-  const handleRequestNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setNotificationPermission('unsupported');
-      return;
-    }
-    try {
-      const result = await window.Notification.requestPermission();
-      setNotificationPermission(result || 'default');
-    } catch (_err) {
-      setNotificationPermission('denied');
-    }
   };
 
   const handleDetectHotelCoords = async () => {
@@ -405,6 +378,7 @@ export default function Login({ onLoginSuccess, onBackHome }) {
           name: cleanName,
           email: cleanEmail || undefined,
           phone: cleanPhone || undefined,
+          age: parsedAge && !Number.isNaN(parsedAge) ? parsedAge : undefined,
           password,
           role: loginRole,
           terms_accepted: termsAccepted,
@@ -431,7 +405,6 @@ export default function Login({ onLoginSuccess, onBackHome }) {
       return;
     }
 
-    // Login mode (Email OR Mobile + Password)
     const cleaned = identifier.trim();
     if (!cleaned) {
       setError('Enter Email or 10-digit Mobile number.');
@@ -464,9 +437,6 @@ export default function Login({ onLoginSuccess, onBackHome }) {
       setSubmitting(false);
     }
   };
-
-  const isManager = loginRole === 'manager';
-  const accentColor = '#0f766e';
 
   const inputStyle = {
     width: '100%',
@@ -513,12 +483,24 @@ export default function Login({ onLoginSuccess, onBackHome }) {
           boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
         }}
       >
-        <h1 style={{ margin: '0 0 10px', fontSize: '34px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span>Quick</span>
-          <span style={{ background: '#0f766e', color: '#fff', padding: '2px 12px', borderRadius: '10px' }}>
-            Loo
-          </span>
-        </h1>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <h1 style={{ margin: 0, fontSize: '34px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>Quick</span>
+            <span style={{ background: '#0f766e', color: '#fff', padding: '2px 12px', borderRadius: '10px' }}>
+              Loo
+            </span>
+          </h1>
+          {onBackHome && (
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="ql-btn-secondary"
+              style={{ padding: '6px 12px', fontSize: '12.5px' }}
+            >
+              ← Home
+            </button>
+          )}
+        </div>
 
         <p style={{ margin: '0 0 18px', fontSize: '15.5px', fontWeight: 600, color: '#475569' }}>
           {isManager
@@ -776,15 +758,29 @@ export default function Login({ onLoginSuccess, onBackHome }) {
           </form>
         ) : mode === 'register' ? (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div>
-              <label style={labelStyle}>{isManager ? 'Manager Full Name' : 'Full Name'}</label>
-              <input
-                type="text"
-                placeholder={isManager ? 'e.g. Rajesh Verma' : 'e.g. Ananya Sharma'}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                style={inputStyle}
-              />
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
+              <div>
+                <label style={labelStyle}>{isManager ? 'Manager Full Name' : 'Full Name'}</label>
+                <input
+                  type="text"
+                  placeholder={isManager ? 'e.g. Rajesh Verma' : 'e.g. Ananya Sharma'}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  style={inputStyle}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Age (optional)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  placeholder="24"
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  style={inputStyle}
+                />
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -833,7 +829,6 @@ export default function Login({ onLoginSuccess, onBackHome }) {
               />
             </div>
 
-            {/* Hotel Manager Onboarding Fields */}
             {isManager && (
               <div
                 style={{
@@ -906,7 +901,6 @@ export default function Login({ onLoginSuccess, onBackHome }) {
               </div>
             )}
 
-            {/* Fresh Random Numeric CAPTCHA */}
             <div
               style={{
                 background: '#f8fafc',
@@ -941,10 +935,10 @@ export default function Login({ onLoginSuccess, onBackHome }) {
                   type="text"
                   inputMode="numeric"
                   maxLength={6}
-                  placeholder="Enter digits"
+                  placeholder="Enter CAPTCHA"
                   value={captchaAnswer}
                   onChange={(e) => setCaptchaAnswer(e.target.value.replace(/\D/g, ''))}
-                  style={{ ...inputStyle, flex: '1 1 110px', fontWeight: 700, letterSpacing: '2px' }}
+                  style={{ ...inputStyle, width: '150px' }}
                 />
               </div>
             </div>
@@ -956,207 +950,112 @@ export default function Login({ onLoginSuccess, onBackHome }) {
               type="submit"
               disabled={submitting}
               className="ql-btn-primary"
-              style={{
-                width: '100%',
-                padding: '11px',
-                fontSize: '14.5px',
-                background: isManager ? '#0f172a' : undefined,
-                borderColor: isManager ? '#0f172a' : undefined,
-              }}
+              style={{ width: '100%', padding: '11px', fontSize: '14.5px' }}
             >
-              {submitting
-                ? 'Creating account…'
-                : isManager
-                ? 'Register Hotel & Open Dashboard'
-                : 'Create User Account'}
+              {submitting ? 'Creating account…' : 'Register'}
+            </button>
+          </form>
+        ) : mode === 'forgot' ? (
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <input
+              type="email"
+              placeholder="Registered Email"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              style={inputStyle}
+            />
+            <input
+              type="password"
+              placeholder="New Password (min 4 chars)"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              style={inputStyle}
+            />
+            {error && <div style={{ color: '#dc2626', fontSize: '13px', fontWeight: 600 }}>{error}</div>}
+            {infoMsg && <div style={{ color: '#0f766e', fontSize: '13px', fontWeight: 600 }}>{infoMsg}</div>}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="ql-btn-primary"
+              style={{ width: '100%', padding: '11px', fontSize: '14.5px' }}
+            >
+              {submitting ? 'Updating…' : 'Reset Password'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div>
-              <label style={labelStyle}>Email or 10-digit Mobile Number</label>
-              <input
-                type="text"
-                placeholder="email@example.com or 9876543210"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                style={inputStyle}
-              />
-            </div>
-
-            {mode !== 'forgot' ? (
-              <div>
-                <label style={labelStyle}>Password</label>
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  style={inputStyle}
-                />
-              </div>
-            ) : (
-              <div>
-                <label style={labelStyle}>New Password</label>
-                <input
-                  type="password"
-                  placeholder="Enter new password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  style={inputStyle}
-                />
-              </div>
-            )}
-
+            <input
+              type="text"
+              placeholder="Email or 10-digit Mobile Number"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              style={inputStyle}
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              style={inputStyle}
+            />
             {error && <div style={{ color: '#dc2626', fontSize: '13px', fontWeight: 600 }}>{error}</div>}
             {infoMsg && <div style={{ color: '#0f766e', fontSize: '13px', fontWeight: 600 }}>{infoMsg}</div>}
-
             <button
               type="submit"
               disabled={submitting}
               className="ql-btn-primary"
-              style={{
-                width: '100%',
-                padding: '11px',
-                fontSize: '14.5px',
-                background: isManager ? '#0f172a' : undefined,
-                borderColor: isManager ? '#0f172a' : undefined,
-              }}
+              style={{ width: '100%', padding: '11px', fontSize: '14.5px' }}
             >
-              {submitting
-                ? 'Please wait…'
-                : mode === 'forgot'
-                ? 'Update Password'
-                : isManager
-                ? 'Login as Hotel Manager'
-                : 'Login as User'}
+              {submitting ? 'Signing in…' : 'Sign In'}
             </button>
           </form>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '14px 0 10px' }}>
-          <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>OR</span>
-          <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
-        </div>
-
-        {googleClientId ? (
-          <div style={{ marginBottom: '10px' }}>
-            <div ref={googleButtonRef} style={{ display: 'flex', justifyContent: 'center' }} />
-            {googleSdkError && (
-              <div style={{ marginTop: '6px', color: '#dc2626', fontSize: '11.5px', textAlign: 'center' }}>
-                {googleSdkError}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div
-            style={{
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: '1px dashed #cbd5e1',
-              background: '#f8fafc',
-              color: '#64748b',
-              fontSize: '12px',
-              textAlign: 'center',
-              marginBottom: '10px',
-            }}
-          >
-            Google SSO unavailable — set <code>REACT_APP_GOOGLE_CLIENT_ID</code> &amp;{' '}
-            <code>GOOGLE_CLIENT_ID</code> in <code>.env</code>.
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => {
-            setAuthMethod('password');
-            setMode((prev) => (prev === 'register' ? 'login' : 'register'));
-            setError('');
-            setInfoMsg('');
-          }}
-          className="ql-btn-secondary"
-          style={{ width: '100%', padding: '9px', fontSize: '13.5px' }}
-        >
-          {mode === 'register'
-            ? `Back to ${isManager ? 'Manager' : 'User'} Login`
-            : `New ${isManager ? 'Hotel Partner' : 'User'}? Register`}
-        </button>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px', fontSize: '12.5px' }}>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMethod('password');
-              setMode((prev) => (prev === 'forgot' ? 'login' : 'forgot'));
-              setError('');
-              setInfoMsg('');
-            }}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: accentColor,
-              textDecoration: 'underline',
-              padding: 0,
-            }}
-          >
-            {mode === 'forgot' ? 'Back to Login' : 'Forgot Password?'}
-          </button>
-
-          {onBackHome && (
+        <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+          {mode === 'login' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError('');
+                  setInfoMsg('');
+                }}
+                style={{ background: 'none', border: 'none', color: accentColor, fontWeight: 700, padding: 0, cursor: 'pointer' }}
+              >
+                Create account
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('forgot');
+                  setError('');
+                  setInfoMsg('');
+                }}
+                style={{ background: 'none', border: 'none', color: '#475569', padding: 0, cursor: 'pointer' }}
+              >
+                Forgot password?
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={onBackHome}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#475569',
-                textDecoration: 'underline',
-                padding: 0,
+              onClick={() => {
+                setMode('login');
+                setError('');
+                setInfoMsg('');
               }}
+              style={{ background: 'none', border: 'none', color: accentColor, fontWeight: 700, padding: 0, cursor: 'pointer' }}
             >
-              ← Back to map
+              Back to Sign In
             </button>
           )}
         </div>
 
-        {isManager && mode === 'login' && authMethod === 'password' && (
-          <div
-            style={{
-              marginTop: '12px',
-              padding: '10px',
-              borderRadius: '10px',
-              background: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-            }}
-          >
-            <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#0f766e', marginBottom: '6px' }}>
-              Seeded Hotel Partners (pass: manager123)
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {SEEDED_MANAGERS.map((mgr) => (
-                <button
-                  key={mgr.email}
-                  type="button"
-                  onClick={() => {
-                    setIdentifier(mgr.email);
-                    setPassword('manager123');
-                    setError('');
-                  }}
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    border: '1px solid #a7f3d0',
-                    background: '#ffffff',
-                    color: '#0f766e',
-                    fontSize: '11.5px',
-                    fontWeight: 600,
-                  }}
-                >
-                  {mgr.label}
-                </button>
-              ))}
-            </div>
+        {googleClientId && (
+          <div style={{ marginTop: '16px', borderTop: '1px solid #e2e8f0', paddingTop: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+            <div ref={googleButtonRef} />
+            {googleSdkError && <div style={{ color: '#dc2626', fontSize: '12px' }}>{googleSdkError}</div>}
           </div>
         )}
       </div>
